@@ -3,7 +3,7 @@ from fastapi import FastAPI
 import redis.asyncio as redis
 import json
 
-FAKE_DB = {1: {"id": 1, "name": "laptop", "price": 500}}
+FAKE_DB = {1: {"id": 1, "name": "laptop", "price": 1100}}
 
 r = None
 
@@ -39,3 +39,11 @@ async def get_product(product_id: int):
 
     await r.set(key, json.dumps(product), ex=60)
     return {"source": "db", "data": product}
+
+@app.put("/products/{product_id}")
+async def update_price(product_id: int,new_price:int):
+    FAKE_DB[product_id]["price"] = new_price
+
+    await r.delete(f"product:{product_id}")
+
+    return {"status": "updated", "new_price": new_price}
