@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Depends, HTTPException
+from tasks import send_welcome_email
 import redis.asyncio as redis
 import json
 from redis.exceptions import RedisError
@@ -73,3 +74,8 @@ async def update_price(product_id: int,new_price:int, r: redis.Redis = Depends(g
     except RedisError:
         pass
     return {"status": "updated", "new_price": new_price}
+
+@app.post("/signup")
+async def signup(email: str):
+    task = send_welcome_email.delay(email)
+    return {"meesage": "Request submitted", "task_id": task.id}
