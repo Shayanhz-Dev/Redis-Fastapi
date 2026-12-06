@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 import redis.asyncio as redis
+import json
 
+FAKE_DB = {1: {"id": 1, "name": "laptop", "price": 500}}
 
 r = None
 
@@ -24,3 +26,16 @@ async def count_visit():
     visits = await r.incr("page_visits")
 
     return {"visits": visits}
+
+@app.get("/products/{product_id}")
+async def get_product(product_id: int):
+    key = f"product:{product_id}"
+    cached = await r.get(key)
+
+    if cached:
+        return {"source": "redis", "data": json.loads(cached)}
+
+    product = FAKE_DB.get(product_id)
+
+    await r.set(key, json.dumps(product), ex=60)
+    return {"source": "db", "data": product}
