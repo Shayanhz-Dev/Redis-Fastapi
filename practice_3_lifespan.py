@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Depends
 import redis.asyncio as redis
 import json
 
@@ -9,26 +9,28 @@ r = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global r 
-    r = redis.Redis(
-        host= "localhost",
-        port= 6379,
-        db= 0,
-        decode_responses=True
+    app.state.redis = redis.Redis(
+            host= "localhost",
+            port= 6379,
+            db= 0,
+            decode_responses=True
     )
     yield
-    await r.aclose()
+    await app.state.redis.aclose()
 
 app = FastAPI(lifespan=lifespan)
 
+def get_redis(request: Request) -> redis.Redis:
+    return request.app.state.redis
+
 @app.get("/visit")
-async def count_visit():
+async def count_visit(r: redis.Redis = Depends(get_redis)):
     visits = await r.incr("page_visits")
 
     return {"visits": visits}
 
 @app.get("/products/{product_id}")
-async def get_product(product_id: int):
+async def get_product(product_id: int, r: redis.Redis = Depends(get_redis)):
     key = f"product:{product_id}"
     cached = await r.get(key)
 
@@ -41,7 +43,7 @@ async def get_product(product_id: int):
     return {"source": "db", "data": product}
 
 @app.put("/products/{product_id}")
-async def update_price(product_id: int,new_price:int):
+async def update_price(product_id: int,new_price:int, r: redis.Redis = Depends(get_redis)):
     FAKE_DB[product_id]["price"] = new_price
 
     await r.delete(f"product:{product_id}")
