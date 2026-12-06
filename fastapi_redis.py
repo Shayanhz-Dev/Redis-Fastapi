@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Depends, HTTPException
-from tasks import send_welcome_email
+from celery.result import AsyncResult
+from tasks import send_welcome_email , celery_app
 import redis.asyncio as redis
 import json
 from redis.exceptions import RedisError
@@ -78,4 +79,13 @@ async def update_price(product_id: int,new_price:int, r: redis.Redis = Depends(g
 @app.post("/signup")
 async def signup(email: str):
     task = send_welcome_email.delay(email)
-    return {"meesage": "Request submitted", "task_id": task.id}
+    return {"message": "Request submitted", "task_id": task.id}
+
+@app.get("/tasks/{task_id}")
+async def get_task_status(task_id: str):
+    task_result = AsyncResult(task_id, app=celery_app)
+    return {
+        "task_id": task_id,
+        "status": task_result.status,
+        "result": task_result.result,
+    }
