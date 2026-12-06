@@ -14,3 +14,15 @@ def send_welcome_email(email: str):
         time.sleep(5)
         print(f"Email send to {email}!")
         return "Done"
+
+@celery_app.task()
+def cleanup_temp_data():
+        print("Cleaning up temoporary data...")
+        return "Cleaned"
+
+celery_app.conf.beat_schedule = {
+        "cleanup-every-10-seconds": {
+                "task": "tasks.cleanup_temp_data",
+                "schedule": 10.0
+        }
+}
