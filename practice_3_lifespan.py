@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, Depends
+from fastapi import FastAPI, Request, Depends, HTTPException
 import redis.asyncio as redis
 import json
 from redis.exceptions import RedisError
@@ -26,7 +26,17 @@ app = FastAPI(lifespan=lifespan)
 def get_redis(request: Request) -> redis.Redis:
     return request.app.state.redis
 
-@app.get("/visit")
+async def rate_limiter(request: Request, r:redis.Redis = Depends(get_redis)):
+    client_ip = request.client.host
+    endpoint = request.url.path
+    key = f"rate_limiter:{endpoint}:{client_ip}"
+
+    count = await r.incr(key)
+
+    if count > 5:
+        raise HTTPException(status_code=429, detail="Too many Request")
+
+@app.get("/visit", dependencies= [Depends(rate_limiter)])
 async def count_visit(r: redis.Redis = Depends(get_redis)):
     try:
         visits = await r.incr("page_visits")
@@ -34,7 +44,7 @@ async def count_visit(r: redis.Redis = Depends(get_redis)):
     except RedisError:
         return {"error": "Visit counter unavailable"}
 
-@app.get("/products/{product_id}")
+@app.get("/products/{product_id}", dependencies= [Depends(rate_limiter)])
 async def get_product(product_id: int, r: redis.Redis = Depends(get_redis)):
     key = f"product:{product_id}"
     try:
