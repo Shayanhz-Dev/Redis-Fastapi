@@ -5,6 +5,10 @@ from tasks import send_welcome_email , celery_app
 import redis.asyncio as redis
 import json
 from redis.exceptions import RedisError
+import os 
+
+
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
 
 FAKE_DB = {1: {"id": 1, "name": "laptop", "price": 1100}}
 
@@ -13,7 +17,7 @@ r = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.redis = redis.Redis(
-            host= "localhost",
+            host= REDIS_HOST,
             port= 6379,
             db= 0,
             decode_responses=True,
@@ -45,7 +49,7 @@ async def rate_limiter(request: Request, r:redis.Redis = Depends(get_redis)):
 async def count_visit(r: redis.Redis = Depends(get_redis)):
     try:
         visits = await r.incr("page_visits")
-        return {"visits": visits}
+        return {"page visits": visits}
     except RedisError:
         return {"error": "Visit counter unavailable"}
 
