@@ -1,10 +1,14 @@
+import os
 from celery import Celery
 import time
 
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+REDIS_URL = f"redis://{REDIS_HOST}:6379/0"
+
 celery_app = Celery(
     "my_worker",
-    broker="redis://localhost:6379/0",
-    backend="redis://localhost:6379/1"
+    broker=REDIS_URL,
+    backend=REDIS_URL
     )
 
 @celery_app.task(
